@@ -1,4 +1,4 @@
-<?php 
+<?php
 
 /**
  * @package     A/B-Testing
@@ -8,22 +8,25 @@
 
 namespace Bastibuck\ABTesting\DCA;
 
-/**
- * Helpful methods for DCA 
- */
-class Backend extends \Backend {
+use Contao\Backend as ContaoBackend;
+use Contao\DataContainer;
+use Contao\StringUtil;
 
-    /**
-     * Prevent circular references
-     */
-    public function checkABPages($serializedPages, \DataContainer $dc)
+/**
+ * Helpful methods for DCA
+ */
+class Backend extends ContaoBackend
+{
+  /**
+   * Prevent circular references
+   */
+  public function checkABPages($serializedPages, DataContainer $dc)
+  {
+    if (in_array($dc->id, StringUtil::deserialize($serializedPages, true)))
     {
-      if (in_array($dc->id, deserialize($serializedPages)))
-      {
-        throw new \Exception($GLOBALS['TL_LANG']['ERR']['circularReference']);
-      }
-  
-      return $serializedPages;
+      throw new \Exception($GLOBALS['TL_LANG']['ERR']['circularReference']);
     }
-  
+
+    return $serializedPages;
   }
+}

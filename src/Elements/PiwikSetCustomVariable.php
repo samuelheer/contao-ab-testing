@@ -8,30 +8,36 @@
 
 namespace Bastibuck\ABTesting\Elements;
 
-class PiwikSetCustomVariable extends \ContentElement
+use Contao\BackendTemplate;
+use Contao\ContentElement;
+use Contao\StringUtil;
+use Contao\System;
+
+class PiwikSetCustomVariable extends ContentElement
 {
-  
   /**
-	 * Template
-	 * @var string
-	 */
-	protected $strTemplate = 'ce_html';
-  
-  
+   * Template
+   * @var string
+   */
+  protected $strTemplate = 'ce_html';
+
   public function generate()
   {
-    if (TL_MODE == 'BE')
+    $container = System::getContainer();
+    $request = $container->get('request_stack')->getCurrentRequest();
+
+    if ($request && $container->get('contao.routing.scope_matcher')->isBackendRequest($request))
     {
-      $objTemplate = new \BackendTemplate('be_wildcard');
+      $objTemplate = new BackendTemplate('be_wildcard');
 
       $customVarValues = '<span class="tl_gray" style="font-weight: bold">[';
-      $customVarValues .= $this->customVar_index.', ';
-      $customVarValues .= '\''.$this->customVar_name.'\', ';
-      $customVarValues .= '\''.$this->customVar_value.'\', ';
-      $customVarValues .= '\''.$this->customVar_scope.'\'';
+      $customVarValues .= (int) $this->customVar_index . ', ';
+      $customVarValues .= '\'' . StringUtil::specialchars($this->customVar_name) . '\', ';
+      $customVarValues .= '\'' . StringUtil::specialchars($this->customVar_value) . '\', ';
+      $customVarValues .= '\'' . StringUtil::specialchars($this->customVar_scope) . '\'';
       $customVarValues .= ']</span>';
 
-      $wildCard = utf8_strtoupper($GLOBALS['TL_LANG']['CTE']['piwik_setCustomVariable'][0]);
+      $wildCard = mb_strtoupper($GLOBALS['TL_LANG']['CTE']['piwik_setCustomVariable'][0] ?? 'piwik_setCustomVariable');
 
       $objTemplate->wildcard = "### {$wildCard} {$customVarValues}";
 
@@ -41,18 +47,20 @@ class PiwikSetCustomVariable extends \ContentElement
     return parent::generate();
   }
 
-  public function compile()
+  protected function compile()
   {
-    $scriptHtml = "<script>
-      var _paq = _paq || [];
-      _paq.push(['setCustomVariable',
-        {$this->customVar_index},
-        '{$this->customVar_name}',
-        '{$this->customVar_value}',
-        '{$this->customVar_scope}'
-      ]);
-    </script>";
+    // json_encode statt roher Strings: kein Ausbruch aus dem JS-Literal
+    $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+    $args = implode(', ', [
+      (int) $this->customVar_index,
+      json_encode((string) $this->customVar_name, $flags),
+      json_encode((string) $this->customVar_value, $flags),
+      json_encode((string) $this->customVar_scope, $flags),
+    ]);
 
-    $GLOBALS['TL_HEAD'][] = $scriptHtml;
+    $GLOBALS['TL_HEAD'][] = "<script>
+      var _paq = window._paq = window._paq || [];
+      _paq.push(['setCustomVariable', {$args}]);
+    </script>";
   }
 }
