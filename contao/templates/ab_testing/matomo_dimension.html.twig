@@ -1,0 +1,15 @@
+{#
+    Reports the delivered A/B variant to Matomo as custom dimension.
+
+    Available variables:
+      dimension  ID of the custom dimension (from the A/B test page)
+      variant    title of the delivered variant page
+      selection  Bastibuck\ABTesting\SelectedVariant (testPage, variantPage, returningVisitor)
+
+    Override this template in your project (templates/ab_testing/matomo_dimension.html.twig)
+    to track differently.
+#}
+<script{{ attrs().setIfExists('nonce', csp_nonce('script-src')) }}>
+    var _paq = window._paq = window._paq || [];
+    _paq.push(['setCustomDimension', {{ dimension }}, '{{ variant|e('js') }}']);
+</script>

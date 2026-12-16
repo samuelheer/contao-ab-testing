@@ -1,0 +1,11 @@
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    Bastibuck\ABTesting\:
+        resource: ../src/
+        exclude:
+            - ../src/BastibuckABTestingBundle.php
+            - ../src/ContaoManager/
+            - ../src/SelectedVariant.php

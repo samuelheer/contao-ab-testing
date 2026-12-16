@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * @package     A/B-Testing
  * @author      Basti Buck (http://www.bastibuck.de)
@@ -8,28 +10,19 @@
 
 namespace Bastibuck\ABTesting\ContaoManager;
 
-use Contao\ManagerPlugin\Bundle\Config\BundleConfig;
-use Contao\ManagerPlugin\Bundle\BundlePluginInterface;
-use Contao\ManagerPlugin\Bundle\Parser\ParserInterface;
-
-// load dependencies
-use Contao\CoreBundle\ContaoCoreBundle;
 use Bastibuck\ABTesting\BastibuckABTestingBundle;
+use Contao\CoreBundle\ContaoCoreBundle;
+use Contao\ManagerPlugin\Bundle\BundlePluginInterface;
+use Contao\ManagerPlugin\Bundle\Config\BundleConfig;
+use Contao\ManagerPlugin\Bundle\Parser\ParserInterface;
 
 class ContaoManagerPlugin implements BundlePluginInterface
 {
-    /**
-     * Register Bundle in application
-     *
-     * @param ParserInterface $parser
-     * @return ConfigInterface[]
-     */
-    public function getBundles(ParserInterface $parser)
+    public function getBundles(ParserInterface $parser): array
     {
         return [
             BundleConfig::create(BastibuckABTestingBundle::class)
-                ->setLoadAfter([ContaoCoreBundle::class])
+                ->setLoadAfter([ContaoCoreBundle::class]),
         ];
     }
 }
-
