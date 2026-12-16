@@ -32,17 +32,4 @@ class PageFieldsListener
 
         return $value;
     }
-
-    /**
-     * Only allow characters that are safe in a cookie name.
-     */
-    #[AsCallback(table: 'tl_page', target: 'fields.ab_cookie_name.save')]
-    public function validateCookieName(mixed $value): mixed
-    {
-        if (!preg_match('/^[A-Za-z0-9_-]+$/', (string) $value)) {
-            throw new \RuntimeException($this->translator->trans('ERR.ab_cookie_name', [], 'contao_default'));
-        }
-
-        return $value;
-    }
 }

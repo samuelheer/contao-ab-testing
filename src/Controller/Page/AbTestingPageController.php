@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Bastibuck\ABTesting\Controller\Page;
 
+use Bastibuck\ABTesting\Assignment\Experiment;
+use Bastibuck\ABTesting\Assignment\VariantAssigner;
 use Bastibuck\ABTesting\SelectedVariant;
 use Contao\CoreBundle\Controller\AbstractController;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsPage;
@@ -16,9 +18,7 @@ use Contao\CoreBundle\Exception\PageNotFoundException;
 use Contao\CoreBundle\Routing\Page\PageRegistry;
 use Contao\PageModel;
 use Contao\StringUtil;
-use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
@@ -35,7 +35,7 @@ class AbTestingPageController extends AbstractController
     public function __construct(
         private readonly PageRegistry $pageRegistry,
         private readonly HttpKernelInterface $httpKernel,
-        private readonly Connection $connection,
+        private readonly VariantAssigner $assigner,
         private readonly LoggerInterface|null $logger = null,
     ) {
     }
@@ -50,25 +50,20 @@ class AbTestingPageController extends AbstractController
             throw new PageNotFoundException('No published variant found');
         }
 
-        $cookieName = (string) $pageModel->ab_cookie_name;
-        $knownVariantId = $this->getVariantIdFromCookie($request, $cookieName);
-        $variant = null !== $knownVariantId ? ($variants[$knownVariantId] ?? null) : null;
-        $returningVisitor = null !== $variant;
+        // Cookie and cache headers are added by the AssignmentResponseListener
+        $assignment = $this->assigner->assign(new Experiment(
+            PageModel::getTable(),
+            (int) $pageModel->id,
+            'ab_lastPage',
+            array_keys($variants),
+            (string) $pageModel->ab_cookie_name,
+            (int) $pageModel->ab_cookie_expires,
+            (int) $pageModel->ab_lastPage,
+        ));
 
-        if (!$returningVisitor) {
-            $variant = $this->getNextVariant($pageModel, $variants);
-        }
+        $selection = new SelectedVariant($pageModel, $variants[$assignment->variantId], $assignment->returningVisitor);
 
-        $response = $this->renderVariant($request, new SelectedVariant($pageModel, $variant, $returningVisitor));
-
-        if ('' !== $cookieName) {
-            $response->headers->setCookie($this->createCookie($request, $pageModel, $variant));
-        }
-
-        // The response differs per visitor, it must never end up in a shared cache
-        $response->headers->set('Cache-Control', 'no-cache, no-store');
-
-        return $response->setPrivate();
+        return $this->renderVariant($request, $selection);
     }
 
     /**
@@ -89,35 +84,6 @@ class AbTestingPageController extends AbstractController
         }
 
         return $variants;
-    }
-
-    private function getVariantIdFromCookie(Request $request, string $cookieName): int|null
-    {
-        if ('' === $cookieName) {
-            return null;
-        }
-
-        // Read the raw value: anything but a page ID (e.g. an array) counts as "no cookie"
-        $value = $request->cookies->all()[$cookieName] ?? null;
-
-        return \is_string($value) && ctype_digit($value) ? (int) $value : null;
-    }
-
-    /**
-     * Round robin: take the variant after the one that was delivered last.
-     *
-     * @param non-empty-array<int, PageModel> $variants
-     */
-    private function getNextVariant(PageModel $pageModel, array $variants): PageModel
-    {
-        $ids = array_keys($variants);
-        $lastPosition = array_search((int) $pageModel->ab_lastPage, $ids, true);
-        $nextId = $ids[false === $lastPosition ? 0 : ($lastPosition + 1) % \count($ids)];
-
-        // Plain query on purpose: saving the model would invalidate the HTTP cache of the page
-        $this->connection->update('tl_page', ['ab_lastPage' => $nextId], ['id' => (int) $pageModel->id]);
-
-        return $variants[$nextId];
     }
 
     /**
@@ -144,22 +110,5 @@ class AbTestingPageController extends AbstractController
         ]);
 
         return $this->httpKernel->handle($subRequest, HttpKernelInterface::SUB_REQUEST, false);
-    }
-
-    private function createCookie(Request $request, PageModel $pageModel, PageModel $variant): Cookie
-    {
-        $lifetime = (int) $pageModel->ab_cookie_expires;
-
-        return Cookie::create(
-            (string) $pageModel->ab_cookie_name,
-            (string) $variant->id,
-            $lifetime > 0 ? time() + $lifetime : 0,
-            $request->getBasePath().'/',
-            null,
-            $request->isSecure(),
-            true,
-            false,
-            Cookie::SAMESITE_LAX,
-        );
     }
 }

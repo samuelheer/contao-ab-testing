@@ -2,9 +2,11 @@
     Reports the delivered A/B variant to Matomo as custom dimension.
 
     Available variables:
-      dimension  ID of the custom dimension (from the A/B test page)
-      variant    title of the delivered variant page
-      selection  Bastibuck\ABTesting\SelectedVariant (testPage, variantPage, returningVisitor)
+      dimension   ID of the custom dimension (from the A/B test page or element)
+      variant     value to report: the title of the delivered variant page, or
+                  "<name of the test>: <name of the variant>" for an A/B test element
+      selection   A/B test page only: Bastibuck\ABTesting\SelectedVariant
+      assignment  A/B test element only: Bastibuck\ABTesting\Assignment\Assignment
 
     Override this template in your project (templates/ab_testing/matomo_dimension.html.twig)
     to track differently.

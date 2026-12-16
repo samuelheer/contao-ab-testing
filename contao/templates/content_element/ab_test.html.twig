@@ -1,0 +1,28 @@
+{#
+    A/B test for a part of a page. Renders exactly one variant and adds no markup
+    of its own, so the variant behaves like an element placed directly in the article.
+
+    Available variables (besides the defaults of a content element):
+      variants  the published variants: id, letter (A, B, …), name (title of the child
+                element, otherwise the letter), reference (to render the variant)
+      selected  the variant for this visitor, null if there is none
+      running   true if the visitor was assigned to one of several variants
+      tracking  data for the Matomo snippet (dimension, variant, assignment), or null
+#}
+{% if as_editor_view %}
+    {% for variant in variants %}
+        <p class="tl_gray"><strong>{{ 'MSC.ab_test_variant'|trans([variant.letter], 'contao_default') }}</strong>{% if variant.name != variant.letter %} – {{ variant.name }}{% endif %}</p>
+        {{ content_element(variant.reference) }}
+    {% endfor %}
+{% elseif selected %}
+    {% if tracking %}
+        {# Before the Matomo tracking code, so the value is sent with "trackPageView" #}
+        {% add to head %}
+            {{ include('@Contao/ab_testing/matomo_dimension.html.twig', tracking) }}
+        {% endadd %}
+    {% endif %}
+    {# The content differs per visitor, keep it out of the search index #}
+    {% if running %}<!-- indexer::stop -->{% endif %}
+    {{ content_element(selected.reference) }}
+    {% if running %}<!-- indexer::continue -->{% endif %}
+{% endif %}

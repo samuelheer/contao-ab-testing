@@ -9,3 +9,5 @@ services:
             - ../src/BastibuckABTestingBundle.php
             - ../src/ContaoManager/
             - ../src/SelectedVariant.php
+            - ../src/Assignment/Assignment.php
+            - ../src/Assignment/Experiment.php
